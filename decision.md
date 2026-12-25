@@ -20,3 +20,8 @@
 - NEAT only picks move, jump, aim and fire. It never learns to walk joint by joint.
 - Camera follows the duel; wheel zooms, drag pans, F re-follows.
 - Added one builder (art) for six sub-agent spawns: slightly more usage.
+
+## 2026-12-25, build pass 1
+- Training matches that time out go to the mech with more HP left; without this, 15 s duels rarely had a winner. Showdown timeouts are still draws.
+- Drills (stages 1 and 2) have no cover blocks, so early learning is about moving and shooting.
+- `Claude outputs/` is git-ignored: they are drafts, already represented in art/.
