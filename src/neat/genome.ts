@@ -8,7 +8,10 @@ type Conn = Genome['conns'][number];
 const FIRST_HIDDEN = N_IN + N_OUT;
 const BASE_INNOV = N_IN * N_OUT;
 // MOVE_X, THRUST, AIM_OFFSET, FIRE, DASH: lean toward advancing, hopping and shooting.
-const OUT_BIAS = [0.4, 0.3, 0, 0.7, -0.3];
+// Base aim is already good and firing pays, so those two outputs start nearly input-independent.
+const OUT_BIAS = [0.4, 0.3, 0, 1.5, -0.3];
+const OUT_BIAS_SPREAD = [0.2, 0.2, 0, 0.2, 0.2];
+const OUT_WEIGHT = [0.5, 0.5, 0.05, 0.1, 0.5];
 
 /** Global counters; the maps make identical mutations within one generation share ids. */
 export class Innovations {
@@ -35,9 +38,9 @@ export const cloneGenome = (g: Genome): Genome => ({ ...g, nodes: g.nodes.map((n
 export function initialGenome(rng: Rng): Genome {
   const g: Genome = { version: 1, id: '', archetype: '', generation: 0, fitness: 0, nodes: [], conns: [] };
   SENSOR_IDS.forEach((uuid, i) => g.nodes.push({ id: i, type: 'in', uuid, bias: 0 }));
-  ACTION_IDS.forEach((uuid, o) => g.nodes.push({ id: N_IN + o, type: 'out', uuid, bias: OUT_BIAS[o] + rng.range(-0.2, 0.2) }));
+  ACTION_IDS.forEach((uuid, o) => g.nodes.push({ id: N_IN + o, type: 'out', uuid, bias: OUT_BIAS[o] + rng.range(-OUT_BIAS_SPREAD[o], OUT_BIAS_SPREAD[o]) }));
   for (let i = 0; i < N_IN; i++) {
-    for (let o = 0; o < N_OUT; o++) g.conns.push({ innov: i * N_OUT + o, inId: i, outId: N_IN + o, weight: rng.range(-0.5, 0.5), enabled: true });
+    for (let o = 0; o < N_OUT; o++) g.conns.push({ innov: i * N_OUT + o, inId: i, outId: N_IN + o, weight: rng.range(-OUT_WEIGHT[o], OUT_WEIGHT[o]), enabled: true });
   }
   return g;
 }
@@ -58,9 +61,11 @@ const clampW = (w: number) => Math.max(-8, Math.min(8, w));
 export function mutate(g: Genome, rng: Rng, inn: Innovations): Genome {
   if (rng.next() < 0.8) {
     for (const c of g.conns) {
-      c.weight = rng.next() < 0.1 ? rng.range(-2, 2) : clampW(c.weight + (rng.next() < 0.5 ? rng.gauss() * 0.4 : 0));
+      const r = rng.next();
+      if (r < 0.004) c.weight = rng.range(-1, 1);
+      else if (r < 0.31) c.weight = clampW(c.weight + rng.gauss() * 0.12);
     }
-    for (const n of g.nodes) if (n.type !== 'in' && rng.next() < 0.5) n.bias = clampW(n.bias + rng.gauss() * 0.3);
+    for (const n of g.nodes) if (n.type !== 'in' && rng.next() < 0.3) n.bias = clampW(n.bias + rng.gauss() * 0.12);
   }
   if (rng.next() < 0.05) addConnection(g, rng, inn);
   if (rng.next() < 0.03) addNode(g, rng, inn);

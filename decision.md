@@ -30,3 +30,8 @@
 - Squad and FFA are capped at 16 per side, even with population 50.
 - $/KILL = total money fielded so far divided by kills so far.
 - A wreck (legs gone) cannot use its thrusters.
+- Railgun shear multiplier is 1.1, not the spec's 1.8. At 1.8 a single hit always tore off the enemy weapon, so most duels were decided by the first rail shot.
+- Mechs aim a little below the enemy's torso centre. Aiming at the centre hit the enemy's own gun every time.
+- Brains mutate in much smaller steps than first built. Before that, training made duelling worse; now the default soldier reaches self-play in about 8 generations.
+- In Showdown, FFA and Squad, overlapping mechs are nudged apart, so two teammates no longer look like one mech with two guns.
+- VIPER-F1 ships weak: it learns the drills but loses most duels. Making it competitive means changing its missiles, which is your balance call.

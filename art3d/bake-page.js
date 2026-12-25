@@ -4,6 +4,7 @@ import { makeMaterials } from './kit.js';
 import { build, partsOf } from './modules.js';
 import { drawSheet } from './debug.js';
 import { LEG_RIGS } from '../src/shared/atlas';
+import { getModule } from '../src/shared/catalog';
 
 const PPM = 96, SS = 2, YAW = 0.22, PAGE = 2048, PAD = 3;
 // horizontal / vertical fit into the catalog box (keeps overhang within 15%); weapons undo the yaw foreshortening
@@ -44,6 +45,7 @@ const keyOf = (e) => `${e.moduleId}/${e.part}/${e.team}/${e.facing}`;
 const round = (v) => Math.round(v * 10000) / 10000;
 
 function render(id, part, team, facing) {
+  const shade = id.startsWith('torso_') ? getModule(id).halfH : 0;
   const root = new THREE.Group(), model = new THREE.Group();
   root.add(model);
   const info = build(model, materials[team], id, part, team);
@@ -77,6 +79,8 @@ function render(id, part, team, facing) {
     const alpha = a / (SS * SS);
     if (alpha < 6) continue;
     const o = (y * W + x) * 4;
+    // torsos: darker lower half, so the broad plates read as volume
+    if (shade && (id === 'torso_heavy' || (top - y) / PPM > -0.6 * shade)) { const k = 1 - 0.26 * Math.min(1, Math.max(0, ((y - top) / PPM + 0.1) / (0.7 * shade))); r *= k; g *= k; b *= k; }
     d[o] = Math.min(255, (r * 255) / a); d[o + 1] = Math.min(255, (g * 255) / a); d[o + 2] = Math.min(255, (b * 255) / a); d[o + 3] = alpha;
     x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
   }

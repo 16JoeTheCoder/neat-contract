@@ -138,13 +138,15 @@ export class World {
   pivotY(m: Mech) { return m.y + (m.parts.torso.spec.halfW * m.facing) * Math.sin(m.angle) + 0.1 * Math.cos(m.angle); }
   baseAim(m: Mech) {
     const t = m.target;
-    return t ? Math.atan2(t.y - this.pivotY(m), t.x - this.pivotX(m)) : m.facing > 0 ? 0 : Math.PI;
+    // Aim below the torso centre: the target's own levelled weapon would otherwise block every shot.
+    return t ? Math.atan2(t.y - 0.45 * t.parts.torso.spec.halfH - this.pivotY(m), t.x - this.pivotX(m)) : m.facing > 0 ? 0 : Math.PI;
   }
 
   /** One fixed tick. Callers fill mech.action (raw tanh, facing frame) or mech.manual first. */
   step() {
     this.tick++;
     for (const m of this.mechs) if (m.alive) this.control(m);
+    if (!this.solidMechs) this.spread();
     this.phys.step();
     for (const m of this.mechs) if (m.alive) this.sync(m);
     for (const c of this.covers) {
@@ -155,6 +157,18 @@ export class World {
     for (const m of this.mechs) if (m.alive) this.observe(m);
     for (const d of this.debris) d.age++;
     while (this.debris.length && this.debris[0].age > DEBRIS_TICKS) this.dropDebris();
+  }
+
+  /** Crowds do not collide, so nudge overlapping mechs apart sideways. */
+  private spread() {
+    const reach = 2.6;
+    for (let i = 0; i < this.mechs.length; i++) for (let j = i + 1; j < this.mechs.length; j++) {
+      const a = this.mechs[i], b = this.mechs[j], dx = b.x - a.x;
+      if (!a.alive || !b.alive || Math.abs(dx) >= reach || Math.abs(b.y - a.y) > 2.5) continue;
+      const push = (dx < 0 ? -1 : 1) * 26 * (1 - Math.abs(dx) / reach) * FIXED_DT;
+      a.body.applyImpulse({ x: -push * a.mass, y: 0 }, true);
+      b.body.applyImpulse({ x: push * b.mass, y: 0 }, true);
+    }
   }
 
   private control(m: Mech) {

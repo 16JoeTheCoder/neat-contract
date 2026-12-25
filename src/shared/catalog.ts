@@ -17,7 +17,7 @@ export const MODULES: readonly ModuleSpec[] = [
   m('thruster_heavy', 'BOOST RIG', 'thruster', 'heavy', 10000, 3.5, 9, 140, 120, 0.5, 0.8, { thrustForce: 420, thrustHeatPerSec: 18 }),
   m('thruster_wing', 'VECTOR WINGS', 'thruster', 'wing', 18000, 2.5, 14, 100, 80, 0.9, 0.35, { thrustForce: 335, sustainedFlight: true, thrustHeatPerSec: 30 }),
   m('wpn_auto', 'AUTOCANNON', 'weapon', 'auto', 7000, 2.5, 6, 100, 90, 0.8, 0.25, { weaponKind: 'autocannon', damage: 14, fireRate: 6.5, projSpeed: 48, recoilImpulse: 3.5, heatPerShot: 4, range: 30, shearMultiplier: 1 }),
-  m('wpn_rail', 'RAILGUN', 'weapon', 'rail', 18000, 5, 14, 120, 110, 1.3, 0.3, { weaponKind: 'railgun', damage: 75, fireRate: 0.7, projSpeed: 110, recoilImpulse: 26, shearMultiplier: 1.8, heatPerShot: 28, range: 60 }),
+  m('wpn_rail', 'RAILGUN', 'weapon', 'rail', 18000, 5, 14, 120, 110, 1.3, 0.3, { weaponKind: 'railgun', damage: 75, fireRate: 0.7, projSpeed: 110, recoilImpulse: 26, shearMultiplier: 1.1, heatPerShot: 28, range: 60 }),
   m('wpn_missile', 'MICRO-POD', 'weapon', 'missile', 14000, 4, 9, 95, 85, 0.6, 0.5, { weaponKind: 'missiles', damage: 32, fireRate: 1.4, projSpeed: 26, splashRadius: 3.2, recoilImpulse: 8, heatPerShot: 16, range: 35, shearMultiplier: 1 }),
   m('wpn_blade', 'PLASMA RAM', 'weapon', 'blade', 9000, 2, 8, 150, 150, 0.9, 0.3, { weaponKind: 'blade', damage: 55, fireRate: 2.2, lungeImpulse: 100, recoilImpulse: 0, heatPerShot: 10, range: 2.5, shearMultiplier: 1 }),
   m('sns_basic', 'OPTIC POD', 'sensor', 'light', 3000, 0.5, 2, 60, 60, 0.3, 0.25, { sensorRays: 4, sensorRange: 22 }),

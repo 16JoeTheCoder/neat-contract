@@ -3,12 +3,13 @@ import { getModule, moduleAt, standHeight } from '../shared/catalog';
 import type { MechBlueprint, MechSnapshot, SimEvent, SimSnapshot, DebrisSnapshot, CoverSnapshot, ProjectileSnapshot } from '../shared/contracts';
 import type { ArenaRenderer } from '../shared/render';
 import { UNIT, loadAtlas, type Atlas } from './atlas';
-import { Camera, type Box } from './camera';
+import { Camera, type Framing, type Subject } from './camera';
 import { Fx, fxTextures } from './fx';
 import { MechView, TEAM_COLOR, bodyInfo, wx, wy } from './mech';
 import { Scene } from './scene';
 
-const GHOST_ALPHA = 0.22;
+const GHOST_ALPHA = 0.18;
+const MINOR_TINT = 0x9aa8ba; // crowd mechs outside the focus pair
 
 interface Frame {
   t: number;
@@ -38,6 +39,7 @@ class Renderer implements ArenaRenderer {
   private covers = new Container();
   private debrisLayer = new Container();
   private solidMechs = new Container();
+  private pairMechs = new Container();
   private projLayer = new Container();
   private huds = new Container();
   private rays = new Graphics();
@@ -56,6 +58,7 @@ class Renderer implements ArenaRenderer {
   private last = 0;
   private time = 0;
   private focus = 0;
+  private pairIds: [number, number] = [-1, -1];
   private ready = false;
   private dead = false;
   private previews = new Map<HTMLElement, { canvas: HTMLCanvasElement; key: string }>();
@@ -79,7 +82,7 @@ class Renderer implements ArenaRenderer {
     el.appendChild(app.canvas);
     this.scene = new Scene();
     this.fx = new Fx(fxTextures());
-    this.world.addChild(this.scene.ground, this.scene.solids, this.ghosts, this.covers, this.backlight, this.debrisLayer, this.solidMechs, this.projLayer, this.fx.layer, this.rays);
+    this.world.addChild(this.scene.ground, this.scene.solids, this.ghosts, this.covers, this.backlight, this.debrisLayer, this.solidMechs, this.pairMechs, this.projLayer, this.fx.layer, this.rays);
     app.stage.addChild(this.scene.back, this.world, this.huds, this.scene.front);
     this.huds.addChild(this.bracket);
     this.cam.attach(el);
@@ -100,6 +103,7 @@ class Renderer implements ArenaRenderer {
     for (const v of this.views.values()) { v.view.destroy(); v.hud.root.destroy({ children: true }); v.glow.destroy(); }
     this.views.clear();
     this.fx.clear();
+    this.pairIds = [-1, -1];
   }
 
   private ingest(s: SimSnapshot, now: number) {
@@ -155,11 +159,14 @@ class Renderer implements ArenaRenderer {
     this.fx.micro = !fast;
     const skipIk = this.cam.zoom < 1.2;
     const selected = s.mechs.find((m) => m.isSelected);
-    const mirrorAll = b.mechs.size <= 4;
-
-    let box: Box | null = null;
+    this.pickPair(s);
+    let solids = 0;
+    for (const m of b.mechs.values()) if (m.matchId === this.focus) solids++;
+    const crowd = solids > 6;
+    const subjects: (Subject | undefined)[] = [];
     for (const [id, to] of b.mechs) {
-      const from = a.mechs.get(id) ?? to;
+      let from = a.mechs.get(id) ?? to;
+      if (Math.hypot(to.x - from.x, to.y - from.y) > 4) from = to; // teleport: snap
       const m: MechSnapshot = {
         ...to,
         x: lerp(from.x, to.x, k), y: lerp(from.y, to.y, k), vx: lerp(from.vx, to.vx, k), vy: lerp(from.vy, to.vy, k),
@@ -177,14 +184,17 @@ class Renderer implements ArenaRenderer {
         this.scene.reflections.addChild(v.view.reflection);
       }
       v.shown = m;
-      const layer = solid ? this.solidMechs : this.ghosts;
+      const slot = this.pairIds.indexOf(id), inPair = slot >= 0;
+      const minor = crowd && solid && !inPair;
+      const layer = !solid ? this.ghosts : inPair ? this.pairMechs : this.solidMechs;
       if (v.view.root.parent !== layer) layer.addChild(v.view.root);
-      v.view.root.alpha = solid ? 1 : GHOST_ALPHA;
+      v.view.root.alpha = !solid ? GHOST_ALPHA : minor ? 0.55 : 1;
+      v.view.root.tint = minor ? MINOR_TINT : 0xffffff;
       const info = bodyInfo(m);
-      const mirror = solid && mirrorAll && m.y - info.bottom < 2.5;
+      const mirror = solid && !minor && m.y - info.bottom < 2.5;
       v.view.update(m, this.clock, dt, real, s.actualSpeed, solid || !skipIk, mirror);
       const view = v.view;
-      v.glow.visible = solid && m.isAlive;
+      v.glow.visible = solid && !minor && m.isAlive;
       v.glow.tint = TEAM_COLOR[m.team % 2];
       v.glow.alpha = 0.11;
       v.glow.position.set(wx(m.x), wy(m.y));
@@ -205,20 +215,18 @@ class Renderer implements ArenaRenderer {
       const hud = v.hud, sc = this.cam.scale;
       hud.root.visible = solid && m.isAlive;
       if (hud.root.visible) {
-        const w = Math.max(22, info.torso.halfW * 2 * sc * 0.85);
+        const w = Math.max(22, info.torso.halfW * 2 * sc * 0.85) * (minor ? 0.5 : 1), h = minor ? 2 : 4;
         hud.root.position.set(Math.round(this.cam.screenX(m.x) - w / 2), Math.round(this.cam.screenY(view.topY + 0.45) - 6));
-        hud.back.setSize(w + 2, 6);
-        hud.fill.setSize(Math.max(0, w * m.hpRatio), 4);
+        hud.back.setSize(w + 2, h + 2);
+        hud.fill.setSize(Math.max(0, w * m.hpRatio), h);
+        hud.root.alpha = minor ? 0.65 : 1;
         hud.fill.tint = TEAM_COLOR[m.team % 2];
       }
-      if (solid && (m.isAlive || !box)) {
-        box ??= { minX: m.x, maxX: m.x, maxY: 0 };
-        box.minX = Math.min(box.minX, m.x); box.maxX = Math.max(box.maxX, m.x);
-        box.maxY = Math.max(box.maxY, m.y + info.top + 0.6);
-      }
+      if (inPair) subjects[slot] = { x: m.x, top: m.y + info.top + 0.6, height: info.top + info.bottom };
     }
 
-    this.cam.update(box, real);
+    const framing: Framing | null = subjects[0] ? { focus: subjects[0], other: subjects[1] ?? null } : null;
+    this.cam.update(framing, real);
     const sc = this.cam.scale;
     this.world.scale.set(sc / UNIT);
     this.world.position.set(this.cam.screenX(0), this.cam.screenY(wy(0) / UNIT));
@@ -236,6 +244,24 @@ class Renderer implements ArenaRenderer {
     this.fx.update(dt);
     this.drawSelection(selected);
     this.app.render();
+  }
+
+  /** Focus mech (selected, else first living of team A) and its nearest living enemy. */
+  private pickPair(s: SimSnapshot) {
+    const match = s.mechs.filter((m) => m.matchId === s.focusMatchId);
+    const [prevA, prevB] = this.pairIds;
+    const a = match.find((m) => m.isSelected)
+      ?? match.find((m) => m.id === prevA && m.isAlive)
+      ?? match.find((m) => m.team === 0 && m.isAlive) ?? match.find((m) => m.isAlive) ?? match[0];
+    if (!a) { this.pairIds = [-1, -1]; return; }
+    const foes = match.filter((m) => m.team !== a.team);
+    const dist = (m: MechSnapshot) => Math.hypot(m.x - a.x, m.y - a.y) + (m.isAlive ? 0 : 1000);
+    let b: MechSnapshot | undefined;
+    for (const m of foes) if (!b || dist(m) < dist(b)) b = m;
+    // keep the current opponent unless another is clearly closer
+    const held = foes.find((m) => m.id === prevB && m.isAlive);
+    if (held && b && dist(held) < dist(b) + 4) b = held;
+    this.pairIds = [a.id, b?.id ?? -1];
   }
 
   private emit() {

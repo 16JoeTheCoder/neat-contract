@@ -34,24 +34,28 @@ export function createBrainPanel(api: SimControllerAPI, refresh: () => void) {
   } });
   const importBtn = button('IMPORT', 'genome-import', () => file.click(), 'text');
 
-  const body = h('div', { class: 'brain-body' }, graph.el, h('div', { class: 'chips', role: 'group', 'aria-label': 'Doctrine' }, ...chips.map((c) => c[1])));
   const tools = h('span', { class: 'tools' }, note, importBtn, exportBtn, file);
-  const toggle = button('BRAIN', 'brain-toggle', () => { setOpen(!!body.hidden); refresh(); }, 'text');
-  const el = h('section', { class: 'panel brain' }, h('div', { class: 'head' }, toggle, tools), body);
-  const setOpen = (open: boolean) => {
-    body.hidden = tools.hidden = !open;
-    el.classList.toggle('open', open);
-    toggle.setAttribute('aria-expanded', String(open));
-  };
-  setOpen(!matchMedia('(max-width: 900px), (max-height: 600px)').matches);
+  const el = h('section', { class: 'panel brain', hidden: true },
+    h('div', { class: 'head' }, h('small', {}, 'DOCTRINE'), tools), graph.el,
+    h('div', { class: 'chips', role: 'group', 'aria-label': 'Doctrine' }, ...chips.map((c) => c[1])));
+  const toggle = button('BRAIN', 'brain-toggle', () => {
+    el.hidden = !el.hidden;
+    toggle.setAttribute('aria-expanded', String(!el.hidden));
+    refresh();
+  }, 'corner left brain-toggle');
+  toggle.setAttribute('aria-expanded', 'false');
 
   return {
     el,
+    toggle,
     update(s: SimSnapshot) {
-      if (body.hidden) return;
+      if (el.hidden) return;
       const doctrine = s.settings.doctrine[selectedTeam(s)];
       for (const [d, b] of chips) setPressed(b, d === doctrine);
-      graph.draw(s.selectedBrain?.genome, s.selectedBrain?.nodeActivations ?? {});
+      // Without a brain only the doctrine chips are worth showing.
+      setHidden(graph.el, !s.selectedBrain);
+      setHidden(tools, !s.selectedBrain);
+      if (s.selectedBrain) graph.draw(s.selectedBrain.genome, s.selectedBrain.nodeActivations);
     },
   };
 }
@@ -72,13 +76,15 @@ export function createFitnessPanel(api: SimControllerAPI, refresh: () => void) {
   };
   const win = stat('WIN A'), perKill = stat('$/KILL'), limbs = stat('LIMBS A:B');
   const stats = h('div', { class: 'row stats' }, win.el, perKill.el, limbs.el);
-  const pilot = button('PILOT', 'pilot', () => { api.toggleManualPilot(); refresh(); }, 'accent');
+  const pilot = button('PILOT', 'pilot', () => { api.toggleManualPilot(); refresh(); }, 'accent corner right');
   pilot.prepend(h('kbd', {}, 'TAB'));
-  const el = h('section', { class: 'panel fitness' }, h('div', { class: 'head' }, h('small', {}, 'FITNESS'), peak), svg, stats, pilot);
+  const el = h('section', { class: 'panel fitness' }, h('div', { class: 'head' }, h('small', {}, 'FITNESS'), peak), svg, stats);
   let drawn = '';
+  const phone = matchMedia('(max-width: 600px)');
 
   return {
     el,
+    pilot,
     update(s: SimSnapshot) {
       const hist = s.fitnessHistory;
       const key = hist.join();
@@ -98,6 +104,7 @@ export function createFitnessPanel(api: SimControllerAPI, refresh: () => void) {
         setText(limbs.v, `${sd.teamALimbsLost}:${sd.teamBLimbsLost}`);
       }
       setPressed(pilot, s.mechs.some((m) => m.isManualPilot));
+      setHidden(el, hist.length < 2 || phone.matches);
     },
   };
 }

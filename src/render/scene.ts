@@ -54,14 +54,45 @@ const rainTexture = () => {
   }), { repeat: true, mip: false });
 };
 
-function plateTexture(w: number, h: number, slots: (g: CanvasRenderingContext2D) => void) {
+/** Bevelled steel slab: lit top edge, shaded underside, scuffs and a hazard corner. */
+function plateTexture(w: number, h: number, seed: number, slots: (g: CanvasRenderingContext2D) => void) {
   return canvasTexture(canvas(w, h, (g) => {
-    g.fillStyle = '#39454f'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#6d7d89'; g.fillRect(0, 0, w, 5);
-    g.fillStyle = '#1b242c'; g.fillRect(0, h - 5, w, 5);
-    g.strokeStyle = '#141b21'; g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4);
+    const R = createRng(seed).next;
+    const body = g.createLinearGradient(0, 0, 0, h);
+    body.addColorStop(0, '#46535e'); body.addColorStop(0.55, '#36424c'); body.addColorStop(1, '#212a33');
+    g.fillStyle = body; g.fillRect(0, 0, w, h);
     slots(g);
+    for (let i = 0; i < (w * h) / 420; i++) { // wear
+      const x = R() * w, y = R() * h;
+      g.strokeStyle = R() < 0.5 ? 'rgba(185,205,218,.16)' : 'rgba(6,10,14,.3)';
+      g.lineWidth = 1 + R() * 1.5;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - 0.5) * 22, y + (R() - 0.5) * 5); g.stroke();
+    }
+    for (let i = 0; i < w / 60; i++) { // rain streaks
+      g.fillStyle = 'rgba(8,13,18,.22)'; g.fillRect(R() * w, 9, 2 + R() * 4, h * (0.25 + R() * 0.5));
+    }
+    g.save(); g.beginPath(); g.moveTo(4, h - 8); g.lineTo(4, h - 38); g.lineTo(34, h - 8); g.clip();
+    g.fillStyle = '#a68219'; g.fillRect(0, h - 40, 40, 40);
+    g.strokeStyle = '#171a17'; g.lineWidth = 6;
+    for (let i = -3; i < 5; i++) { g.beginPath(); g.moveTo(i * 13, h); g.lineTo(i * 13 + 40, h - 40); g.stroke(); }
+    g.restore();
+    g.fillStyle = '#93a8b6'; g.fillRect(3, 2, w - 6, 4);
+    g.fillStyle = '#5f717e'; g.fillRect(3, 6, w - 6, 4);
+    g.fillStyle = 'rgba(160,185,200,.22)'; g.fillRect(2, 8, 4, h - 16);
+    g.fillStyle = 'rgba(5,9,12,.45)'; g.fillRect(w - 7, 8, 5, h - 14);
+    g.fillStyle = '#10171d'; g.fillRect(2, h - 9, w - 4, 7);
+    g.strokeStyle = '#0d1318'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, w - 3, h - 3);
+    for (const x of [14, w - 14]) for (const y of [18, h - 18]) {
+      g.fillStyle = '#141c23'; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill();
+      g.fillStyle = '#7f929f'; g.beginPath(); g.arc(x - 1, y - 1, 2, 0, 7); g.fill();
+    }
   }));
+}
+
+function recess(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  g.fillStyle = '#1a232b'; g.fillRect(x, y, w, h);
+  g.fillStyle = '#0c1217'; g.fillRect(x, y, w, 5); g.fillRect(x, y, 4, h);
+  g.fillStyle = '#566774'; g.fillRect(x, y + h - 3, w, 3);
 }
 
 export class Scene {
@@ -78,9 +109,7 @@ export class Scene {
   private farL = new TilingSprite({ texture: skyline(5, '#1a2c3a', 120, 400, 0.05, 0.5), width: 1, height: SKY_H });
   private nearL = new TilingSprite({ texture: skyline(11, '#101e29', 60, 270, 0.09, 0.85), width: 1, height: SKY_H });
   private rain = new TilingSprite({ texture: rainTexture(), width: 1, height: 1 });
-  private coverTex = plateTexture(220, 160, (g) => {
-    for (const x of [52, 134]) { g.fillStyle = '#26313a'; g.fillRect(x, 20, 34, 120); g.strokeStyle = '#141b21'; g.strokeRect(x, 20, 34, 120); g.fillStyle = '#55646f'; g.fillRect(x, 140, 34, 3); }
-  });
+  private coverTex = plateTexture(220, 160, 3, (g) => { for (const x of [52, 134]) recess(g, x, 24, 34, 112); });
   private crackTex = canvasTexture(canvas(220, 160, (g) => {
     g.strokeStyle = '#080c10'; g.lineWidth = 4; g.lineJoin = 'round';
     for (const path of [[[20, 0], [62, 46], [48, 70], [96, 104], [90, 160]], [[220, 38], [170, 62], [178, 92], [132, 118]], [[62, 46], [112, 34], [140, 56]]]) {
@@ -130,14 +159,17 @@ export class Scene {
   }
 
   private catwalk(b: BoxDef) {
-    const g = new Graphics();
-    const x = wx(b.x - b.hw), y = wy(b.y + b.hh), w = 2 * b.hw * UNIT, h = 2 * b.hh * UNIT;
-    g.rect(x, y, w, h).fill(0x37434d);
-    g.rect(x, y, w, 0.07 * UNIT).fill(0x7b8d99);
-    g.rect(x, y + h - 0.06 * UNIT, w, 0.06 * UNIT).fill(0x18212a);
-    const n = Math.floor((2 * b.hw) / 0.85), pitch = w / n;
-    for (let i = 0; i < n; i++) g.rect(x + i * pitch + pitch * 0.22, y + h * 0.18, pitch * 0.56, h * 0.64).fill(0x202a33).stroke({ width: 3, color: 0x141b21 });
-    return g;
+    const w = 2 * b.hw, h = 2 * b.hh, px = 100; // texels per metre
+    const tex = plateTexture(Math.round(w * px), Math.round(h * px), 17 + b.x, (g) => {
+      const n = Math.floor(w / 0.85), pitch = (w * px) / n;
+      for (let i = 0; i < n; i++) recess(g, i * pitch + pitch * 0.22, 15, pitch * 0.56, h * px - 30);
+    });
+    const root = new Container(), s = new Sprite(tex), shade = new Sprite(Texture.WHITE);
+    s.position.set(wx(b.x - b.hw), wy(b.y + b.hh)); s.setSize(w * UNIT, h * UNIT);
+    shade.tint = 0x05090d; shade.alpha = 0.35;
+    shade.position.set(wx(b.x - b.hw) + 0.15 * UNIT, wy(b.y - b.hh)); shade.setSize((w - 0.3) * UNIT, 0.14 * UNIT);
+    root.addChild(shade, s);
+    return root;
   }
 
   drawCovers(list: CoverSnapshot[], focus: number, layer: Container) {

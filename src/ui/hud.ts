@@ -1,6 +1,6 @@
 import { computeBlueprintStats } from '../shared/catalog';
 import type { ArenaMode, MechSnapshot, PopSize, SimControllerAPI, SimSnapshot, SimSpeed } from '../shared/contracts';
-import { button, h, money, setFill, setHidden, setPressed, setText } from './dom';
+import { button, h, money, setAttr, setFill, setHidden, setPressed, setText } from './dom';
 
 const MODES: [ArenaMode, string][] = [
   ['SHOWDOWN_2C', '2C SHOWDOWN'], ['TARGET_DRILL', 'TARGET'], ['DODGE_DRILL', 'DODGE'],
@@ -19,12 +19,12 @@ export function createTopBar(api: SimControllerAPI, openEditor: () => void, refr
   const auto = button('AUTO-TRAIN', 'auto-train', act(() => api.triggerAutoTrain(!api.getSnapshot().settings.autoTrain)), 'toggle');
 
   const menu = h('div', { class: 'menu' },
-    h('div', { class: 'panel group modes', role: 'group', 'aria-label': 'Mode' }, ...modes.map((x) => x[1])),
-    h('div', { class: 'panel group' },
+    h('div', { class: 'group modes', role: 'group', 'aria-label': 'Mode' }, ...modes.map((x) => x[1])),
+    h('div', { class: 'group' },
       h('span', { class: 'stat' }, h('small', {}, 'GEN'), gen),
       h('span', { class: 'stat' }, h('small', {}, 'STAGE'), stage),
       h('span', { class: 'group', role: 'group', 'aria-label': 'Population' }, h('small', {}, 'POP'), ...pops.map((x) => x[1]))),
-    h('div', { class: 'panel group' }, auto),
+    h('div', { class: 'group' }, auto),
   );
   const menuBtn = button('MENU', 'menu', () => setMenu(!el.classList.contains('open')), 'menu-btn');
   menuBtn.setAttribute('aria-expanded', 'false');
@@ -32,9 +32,9 @@ export function createTopBar(api: SimControllerAPI, openEditor: () => void, refr
   const closeMenu = () => setMenu(false);
 
   const el = h('header', { class: 'top' },
-    h('div', { class: 'panel group', role: 'group', 'aria-label': 'Speed' }, ...speeds.map((x) => x[1]), pause, actual),
+    h('div', { class: 'group', role: 'group', 'aria-label': 'Speed' }, ...speeds.map((x) => x[1]), pause, actual),
     menu,
-    h('div', { class: 'panel group end' }, menuBtn, button('EDITOR', 'editor-open', () => { closeMenu(); openEditor(); }, 'accent')),
+    h('div', { class: 'group end' }, menuBtn, button('EDITOR', 'editor-open', () => { closeMenu(); openEditor(); }, 'accent')),
   );
 
   return {
@@ -48,8 +48,11 @@ export function createTopBar(api: SimControllerAPI, openEditor: () => void, refr
       const slow = !paused && s.actualSpeed < s.speed * 0.95;
       setHidden(actual, !slow);
       if (slow) setText(actual, `${s.actualSpeed.toFixed(1)}x`);
+      // Under AUTO-TRAIN the stage picks the scenario: underline it, and only drills count (stages 3 and 4 are duels).
+      const staged = autoTrain && s.curriculumStage <= 2 ? (s.curriculumStage === 1 ? 'TARGET_DRILL' : 'DODGE_DRILL') : null;
       for (const [m, b] of modes) {
-        setPressed(b, s.mode === m);
+        setPressed(b, !autoTrain && s.mode === m);
+        setAttr(b, 'aria-current', m === staged);
         if (m === 'GHOST_SPAR' && b.disabled === ghostReady) b.disabled = !ghostReady;
       }
       for (const [n, b] of pops) setPressed(b, popSize === n);
@@ -60,12 +63,15 @@ export function createTopBar(api: SimControllerAPI, openEditor: () => void, refr
   };
 }
 
-/** The focus mech and its opponent, team A side first. */
+/** The focus mech and its opponent, team A side first. Same choice as the camera: living mechs, nearest enemy. */
+let shown = -1;
 function focusPair(s: SimSnapshot): (MechSnapshot | undefined)[] {
-  const match = s.mechs.filter((m) => m.matchId === s.focusMatchId);
-  const a = match.find((m) => m.isSelected) ?? match.find((m) => m.team === 0) ?? match[0];
+  const match = s.mechs.filter((m) => m.matchId === s.focusMatchId), live = match.filter((m) => m.isAlive);
+  const a = match.find((m) => m.isSelected) ?? live.find((m) => m.id === shown) ?? live.find((m) => m.team === 0) ?? live[0] ?? match[0];
   if (!a) return [];
-  const b = match.find((m) => m.team !== a.team && m.isAlive) ?? match.find((m) => m.team !== a.team);
+  shown = a.id;
+  const dist = (m: MechSnapshot) => Math.hypot(m.x - a.x, m.y - a.y) + (m.isAlive ? 0 : 1000);
+  const b = match.filter((m) => m.team !== a.team).sort((p, q) => dist(p) - dist(q))[0];
   return a.team % 2 === 1 ? [b, a] : [a, b];
 }
 
@@ -86,6 +92,8 @@ function card(side: 'left' | 'right') {
       el.classList.toggle('overheated', m.overheated);
       setText(name, m.name);
       const bp = s.settings.blueprints[team];
+      // Drill targets are not the team's blueprint, so its price does not apply.
+      setHidden(cost, m.name !== bp.name);
       setText(cost, money(computeBlueprintStats({ ...bp, tuning: m.tuning }).totalCost));
       setFill(hp, Math.ceil(m.hpRatio * 20) / 20);
       setFill(heat, Math.ceil(m.heatRatio * 20) / 20);

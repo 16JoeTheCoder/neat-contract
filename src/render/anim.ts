@@ -30,7 +30,7 @@ export interface LegState {
 export function createLegState(legsId: string, torsoHalfH: number): LegState {
   const rig = LEG_RIGS[legsId], halfH = getModule(legsId).halfH;
   const n = rig.hips.length;
-  const neutral = n === 2 ? [0.24, -0.26] : rig.hips.map((h) => Math.sign(h) * 0.2);
+  const neutral = n === 2 ? [0.24, -0.26] : rig.hips.map((h) => Math.sign(h) * 0.3);
   const cfg: LegConfig = {
     thigh: rig.thigh, shin: rig.shin, footH: rig.footH, hips: rig.hips, phase: rig.phase, neutral,
     torsoHalfH, stand: 2 * halfH - rig.footH, sole: torsoHalfH + 2 * halfH,

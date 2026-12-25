@@ -20,9 +20,10 @@ export async function drawSheet(manifest, urls, opts = {}) {
     const cy = standHeight(bp) - (bp.legsId === 'legs_skid' ? 0 : 0);
     const legs = getModule(bp.legsId), legsAt = socketAnchor(bp, 'legs', facing), rig = manifest.legs[bp.legsId];
     const leg = (i, dim) => {
-      const hx = legsAt.x + rig.hips[i] * facing, hy = cy + legsAt.y + legs.halfH;
-      const stride = (rig.phase[i] ? -0.22 : 0.2) * facing;
-      const ax = hx + stride, ay = rig.footH + (opts.lift && rig.phase[i] ? 0.22 : 0);
+      const quad = rig.hips.length > 2, ox = !dim ? 0 : quad ? -Math.sign(rig.hips[i]) * facing * 0.26 : 0.13 * facing, oy = !dim ? 0 : quad ? 0.18 : 0.09;
+      const hx = legsAt.x + rig.hips[i] * facing + ox, hy = cy + legsAt.y + legs.halfH + oy;
+      const stride = (quad ? Math.sign(rig.hips[i]) * 0.3 : i ? -0.26 : 0.24) * facing;
+      const ax = hx + stride, ay = rig.footH + oy;
       const dx = ax - hx, dy = ay - hy, d = Math.min(Math.hypot(dx, dy), rig.thigh + rig.shin - 1e-4);
       const a = Math.atan2(dy, dx), off = Math.acos((rig.thigh ** 2 + d * d - rig.shin ** 2) / (2 * rig.thigh * d));
       const ta = a + off * facing; // knee forward
@@ -58,8 +59,10 @@ export async function drawSheet(manifest, urls, opts = {}) {
     g.restore();
   } else {
     const list = [PRESETS.soldier, PRESETS.heavy, PRESETS.flying];
+    const swap = (bp, o) => ({ ...bp, ...o });
+    const mix = opts.mix ? [swap(PRESETS.soldier, {}), swap(PRESETS.heavy, { torsoId: 'torso_light' }), swap(PRESETS.heavy, { torsoId: 'torso_mid' })] : list;
     floor(500); floor(1010); floor(1170);
-    list.forEach((bp, i) => {
+    mix.forEach((bp, i) => {
       mech(bp, 0, 1, 200 + i * 480, 500, 96);
       mech(bp, 1, -1, 250 + i * 470, 1010, 96);
       mech(bp, 0, 1, 170 + i * 440, 1170, 40);

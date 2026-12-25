@@ -1,0 +1,54 @@
+{
+  "seconds": 30.9,
+  "gens": 30,
+  "pop": 32,
+  "workers": 10,
+  "fake": false,
+  "archetypes": {
+    "soldier": {
+      "stage1Gen1": 10,
+      "meanFitnessGen1": 86.9014236111111,
+      "suiteMeanFitnessGen1": 73.90781910706256,
+      "stage1Gen30": 10,
+      "meanFitnessGen30": 166.72546296296292,
+      "suiteMeanFitnessGen30": 71.57737152309195,
+      "stage1Last": 10,
+      "meanFitnessLast": 166.72546296296292,
+      "suiteMeanFitnessLast": 71.57737152309195,
+      "stage1Shipped": 10,
+      "shippedGen": 26,
+      "heldOutDuelWins": 13,
+      "hash": "1aaefd36fbd59334"
+    },
+    "heavy": {
+      "stage1Gen1": 10,
+      "meanFitnessGen1": 156.98187499999997,
+      "suiteMeanFitnessGen1": 89.76282433648221,
+      "stage1Gen30": 10,
+      "meanFitnessGen30": 178.5735821759259,
+      "suiteMeanFitnessGen30": 80.29277364953518,
+      "stage1Last": 10,
+      "meanFitnessLast": 178.5735821759259,
+      "suiteMeanFitnessLast": 80.29277364953518,
+      "stage1Shipped": 10,
+      "shippedGen": 25,
+      "heldOutDuelWins": 17,
+      "hash": "d97fdd3dc6f98efa"
+    },
+    "flying": {
+      "stage1Gen1": 10,
+      "meanFitnessGen1": 105.1768921748502,
+      "suiteMeanFitnessGen1": 35.24199727896459,
+      "stage1Gen30": 10,
+      "meanFitnessGen30": 151.85581340784154,
+      "suiteMeanFitnessGen30": 33.84728644315551,
+      "stage1Last": 10,
+      "meanFitnessLast": 151.85581340784154,
+      "suiteMeanFitnessLast": 33.84728644315551,
+      "stage1Shipped": 10,
+      "shippedGen": 22,
+      "heldOutDuelWins": 2,
+      "hash": "abbbeb47e8c538da"
+    }
+  }
+}

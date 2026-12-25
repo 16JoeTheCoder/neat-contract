@@ -1,4 +1,4 @@
-import { PRESETS, SOCKETS, computeBlueprintStats, modulesFor, socketKey, type PresetId } from '../shared/catalog';
+import { PRESETS, SOCKETS, computeBlueprintStats, moduleAt, modulesFor, socketKey, standHeight, type PresetId } from '../shared/catalog';
 import type { MechBlueprint, SimControllerAPI, SocketType, TuningSliders } from '../shared/contracts';
 import type { ArenaRenderer } from '../shared/render';
 import { button, h, money, setFill, setHidden, setPressed, setText } from './dom';
@@ -8,14 +8,31 @@ const SLIDERS: [keyof TuningSliders, string, string][] = [
   ['armorPlating', 'ARMOR', 'armor'], ['thrusterOutput', 'THRUST', 'thrust'], ['weaponOverclock', 'CLOCK', 'clock'],
 ];
 const sameModules = (a: MechBlueprint, b: MechBlueprint) => SOCKETS.every((s) => a[socketKey(s)] === b[socketKey(s)]);
+// Sprites are baked at 96 px/m; past about 1.5x they turn soft. The renderer fits them into 90% of the host.
+const hostHeight = (bp: MechBlueprint) =>
+  ((standHeight(bp) + moduleAt(bp, 'torso').halfH + 2 * moduleAt(bp, 'sensor').halfH) * 96 * 1.5) / 0.9 / Math.min(window.devicePixelRatio || 1, 2);
+
+/** Transparent rows under the sprite, in CSS px. */
+function gapUnderFeet(host: HTMLElement) {
+  const c = host.querySelector('canvas');
+  const g = c?.getContext('2d');
+  if (!c || !g || !c.width) return 0;
+  const { data } = g.getImageData(0, 0, c.width, c.height);
+  let i = data.length - 1;
+  while (i > 0 && data[i] < 128) i -= 4;
+  return (c.height - 1 - Math.floor(i / 4 / c.width)) * (host.clientHeight / c.height);
+}
+
 const copy = (bp: MechBlueprint): MechBlueprint => ({ ...bp, tuning: { ...bp.tuning } });
 
 export function createEditor(api: SimControllerAPI, renderer: ArenaRenderer, onClose: () => void) {
   let draft = copy(api.getSnapshot().settings.blueprints[0]);
   let tab: SocketType = 'weapon';
+  let typed = false;
+  const autoNames = ['CUSTOM', ...Object.values(PRESETS).map((p) => p.name)];
 
   const presets = (Object.keys(PRESETS) as PresetId[]).map((id) =>
-    [id, button(id.toUpperCase(), `preset-${id}`, () => { draft = copy(PRESETS[id]); render(); })] as const);
+    [id, button(id.toUpperCase(), `preset-${id}`, () => { draft = copy(PRESETS[id]); typed = false; render(); })] as const);
 
   const tabs = SOCKETS.map((s) => [s, button(TAB[s], `tab-${s}`, () => { tab = s; render(); })] as const);
   const lists = SOCKETS.map((s) => {
@@ -32,6 +49,7 @@ export function createEditor(api: SimControllerAPI, renderer: ArenaRenderer, onC
     const preset = Object.values(PRESETS).find((p) => sameModules(p, draft));
     if (preset) draft.genomeId = preset.genomeId;
     else delete draft.genomeId;
+    if (!typed) draft.name = preset?.name ?? 'CUSTOM';
     render();
   }
 
@@ -43,7 +61,7 @@ export function createEditor(api: SimControllerAPI, renderer: ArenaRenderer, onC
   });
 
   const name = h('input', { type: 'text', maxlength: 12, class: 'name', testid: 'name', 'aria-label': 'Name', autocomplete: 'off', spellcheck: 'false',
-    input: () => { draft.name = name.value.toUpperCase(); } });
+    input: () => { draft.name = name.value.toUpperCase(); typed = draft.name.trim() !== ''; } });
   const valid = h('output', { class: 'valid' });
   const bar = (label: string, id: string) => {
     const value = h('span', { class: 'num' }), fill = h('i');
@@ -64,7 +82,18 @@ export function createEditor(api: SimControllerAPI, renderer: ArenaRenderer, onC
     }, `deploy ${t}`);
   });
 
-  const preview = h('div', { class: 'preview', testid: 'preview' });
+  const host = h('div', { class: 'host' });
+  const floor = h('div', { class: 'floor' });
+  const preview = h('div', { class: 'preview', testid: 'preview' }, floor, host);
+
+  /** Sizes the sprite's host and lowers it until the feet stand on the floor line. */
+  function place() {
+    const base = preview.clientHeight - floor.offsetTop;
+    host.style.height = `${Math.floor(Math.min(hostHeight(draft), floor.offsetTop / 0.95 - 4))}px`;
+    renderer.preview(host, draft);
+    host.style.bottom = `${base - gapUnderFeet(host)}px`;
+  }
+  window.addEventListener('resize', () => { if (!el.hidden) place(); });
   const close = button('CLOSE', 'editor-close', () => hide());
   const el = h('div', { class: 'editor', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Hangar', tabindex: -1, hidden: true },
     h('div', { class: 'panel editor-head' },
@@ -112,7 +141,7 @@ export function createEditor(api: SimControllerAPI, renderer: ArenaRenderer, onC
     setText(valid, st.isValid ? 'VALID' : 'OVER LIMIT');
     valid.classList.toggle('bad', !st.isValid);
     for (const d of deploys) d.disabled = !st.isValid;
-    renderer.preview(preview, draft);
+    place();
   }
 
   function hide() {
@@ -126,6 +155,7 @@ export function createEditor(api: SimControllerAPI, renderer: ArenaRenderer, onC
     get isOpen() { return !el.hidden; },
     open() {
       draft = copy(api.getSnapshot().settings.blueprints[0]);
+      typed = !autoNames.includes(draft.name);
       el.hidden = false;
       render();
       el.focus({ preventScroll: true });

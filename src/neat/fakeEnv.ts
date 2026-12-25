@@ -55,7 +55,7 @@ export function createFakeEnv(): MatchEnv {
 
       heat = Math.max(0, heat - 20 * FIXED_DT);
       cooldown -= FIXED_DT;
-      if (a[3] > 0.5 && cooldown <= 0 && heat + heatPerShot <= 100) {
+      if (a[3] > 0 && cooldown <= 0 && heat + heatPerShot <= 100) {
         cooldown = 1 / fireRate;
         heat += heatPerShot;
         if (d <= range && aimError < Math.max(0.06, Math.atan(1.5 / Math.max(d, 1)))) enemyHp -= damage;
