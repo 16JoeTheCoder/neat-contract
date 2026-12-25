@@ -22,6 +22,11 @@
 - Added one builder (art) for six sub-agent spawns: slightly more usage.
 
 ## 2026-12-25, build pass 1
-- Training matches that time out go to the mech with more HP left; without this, 15 s duels rarely had a winner. Showdown timeouts are still draws.
+- Training matches that time out go to the mech with more HP left; otherwise a 15 s duel could easily end with no winner. Showdown timeouts are still draws.
 - Drills (stages 1 and 2) have no cover blocks, so early learning is about moving and shooting.
 - `Claude outputs/` is git-ignored: they are drafts, already represented in art/.
+- Deploying a mech, changing doctrine or changing mode restarts the current generation at once, so you see the result immediately instead of up to 15 s later.
+- In Showdown, FFA and Squad, mechs pass through each other (shots still hit). 32 solid mechs do not fit side by side in the spawn areas.
+- Squad and FFA are capped at 16 per side, even with population 50.
+- $/KILL = total money fielded so far divided by kills so far.
+- A wreck (legs gone) cannot use its thrusters.

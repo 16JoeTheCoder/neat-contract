@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gallery</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html,body{margin:0;height:100%;background:#060C10;overflow:hidden;color:#9AB0BA;font:11px "IBM Plex Mono",monospace}
+      #stage{position:fixed;inset:0}
+      #labels span{position:fixed;transform:translateX(-50%);white-space:nowrap;pointer-events:none}
+      nav{position:fixed;top:8px;left:8px;display:flex;gap:10px}
+      nav a{color:#E6EEF2}
+      #cards{position:fixed;right:8px;top:30px;display:flex;flex-direction:column;gap:6px}
+      #cards div{width:130px;height:150px;border:1px solid #2C4752}
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div id="labels"></div>
+    <nav><a href="?view=duel">duel</a><a href="?view=walk">walk</a><a href="?view=crowd">crowd</a><a href="?view=presets">presets</a><a href="?view=modules">modules</a></nav>
+    <div id="cards"></div>
+    <script type="module" src="/src/render/gallery.ts"></script>
+  </body>
+</html>

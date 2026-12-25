@@ -1,13 +1,17 @@
 # Setup
-These commands work once Phase 0 has created `package.json`. Run them in a terminal at the repo root.
+Run these in a terminal at the repo root. Node 22 or newer.
 
 ## Local
     npm install
     npm run dev
-Optional: `npm run pretrain`, `npm test` (first run `npx playwright install chromium`).
+Optional (each needs `npx playwright install chromium` once, except pretrain):
+- `npm run pretrain`: retrains the shipped brains in `public/genomes/`.
+- `npm run bake`: re-renders the mech sprites in `public/atlas/` from `art3d/`.
+- `npm test`: browser and animation checks.
+- `/?mock=1` runs the UI on fake data; `/gallery.html` (dev only) shows every module and animation.
 
 ## Agentic deployment
-The app is static: build with `npm run build`, deploy `dist/`. The deployment agent holds the credentials; never commit them.
+The app is static: `npm ci && npm run build`, then deploy `dist/`. The deployment agent holds the credentials; never commit them.
 
 ### Cloudflare (Workers static assets)
     npx wrangler whoami
